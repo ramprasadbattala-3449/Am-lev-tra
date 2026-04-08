@@ -1,0 +1,12 @@
+"$schema" = "https://cdn.posit.co/publisher/schemas/pos-publish-schema-v3.json"
+type = "python-flask"
+entrypoint = "app:app"
+title = "Leave Tracker - MSS Pharma Associates"
+description = "Team Attendance and Roster Management v3.0"
+
+[python]
+version = "3.9"
+package_manager = "pip"
+
+[environment]
+FLASK_ENV = "production"

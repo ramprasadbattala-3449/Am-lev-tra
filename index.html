@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Leave Tracker — MSS Pharma Associates</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-logo"><span>M</span></div>
+    <div class="brand-text">
+      <span class="brand-title">MSS Pharma</span>
+      <span class="brand-sub">Leave Tracker</span>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <button class="nav-item active" data-tab="log"><span class="nav-icon">✦</span><span>Log Attendance</span></button>
+    <button class="nav-item" data-tab="calendar"><span class="nav-icon">◈</span><span>Calendar</span></button>
+    <button class="nav-item" data-tab="visual"><span class="nav-icon">◉</span><span>Analytics</span></button>
+    <button class="nav-item" data-tab="dashboard"><span class="nav-icon">▦</span><span>Dashboard</span></button>
+    <button class="nav-item" data-tab="history"><span class="nav-icon">≡</span><span>History</span></button>
+    <button class="nav-item" data-tab="balance"><span class="nav-icon">◐</span><span>Leave Balance</span></button>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="today-chip" id="today-chip"></div>
+    <div class="sidebar-version">v3.0</div>
+  </div>
+</aside>
+
+<!-- MAIN SHELL -->
+<div class="app-shell">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+      <h1 class="page-title" id="page-title">Log Attendance</h1>
+    </div>
+    <div class="topbar-right">
+      <input class="search-input" id="global-search" placeholder="Search employee…" oninput="globalSearch(this.value)"/>
+      <div class="topbar-date" id="topbar-date"></div>
+    </div>
+  </header>
+
+  <!-- ── LOG ── -->
+  <section class="panel active" id="panel-log">
+    <div class="panel-inner">
+      <div class="panel-grid two-col">
+        <div class="glass-card">
+          <div class="card-eyebrow">New Entry</div>
+          <h2 class="card-title">Record Attendance</h2>
+
+          <div class="field-group">
+            <label class="field-label">Employee Name</label>
+            <div class="select-wrap">
+              <select id="f-name">
+                <option value="">— select employee —</option>
+                {% for m in team %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+              </select>
+              <span class="select-arrow">▾</span>
+            </div>
+          </div>
+
+          <div class="date-row">
+            <div class="field-group">
+              <label class="field-label">From Date</label>
+              <input class="date-input" type="date" id="f-from" value="{{ today }}"/>
+            </div>
+            <div class="date-arrow">→</div>
+            <div class="field-group">
+              <label class="field-label">To Date</label>
+              <input class="date-input" type="date" id="f-to" value="{{ today }}"/>
+            </div>
+          </div>
+          <div class="date-hint-bar" id="date-hint"></div>
+
+          <div class="field-group">
+            <label class="field-label">Work Mode</label>
+            <div class="mode-chips" id="mode-chips">
+              {% for key, label in modes.items() %}
+              <button class="mode-chip" data-mode="{{ key }}" onclick="selectMode('{{ key }}')">{{ label }}</button>
+              {% endfor %}
+            </div>
+            <input type="hidden" id="f-mode"/>
+          </div>
+
+          <div class="shift-panel" id="shift-panel">
+            <div class="shift-panel-title">Select Shift</div>
+            <div class="shift-grid">
+              {% for key, label in shifts.items() %}
+              <div class="shift-card" data-shift="{{ key }}" onclick="selectShift('{{ key }}')">
+                <div class="shift-icon">{% if key=='morning' %}🌅{% elif key=='general' %}☀️{% elif key=='afternoon' %}🌇{% else %}🌙{% endif %}</div>
+                <div class="shift-name">{{ label.split('(')[0].strip() }}</div>
+                <div class="shift-time">{{ label.split('(')[1].replace(')','') }}</div>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="field-group" style="margin-top:12px">
+              <label class="field-label">Reason for Shift Change</label>
+              <input class="text-input" type="text" id="f-shift-reason" placeholder="e.g. covering for colleague…"/>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Notes <span class="optional-tag">optional</span></label>
+            <input class="text-input" type="text" id="f-notes" placeholder="e.g. client visit, training…"/>
+          </div>
+
+          <button class="submit-btn" id="submit-btn" onclick="submitEntry()">
+            <span>+</span> Submit Entry
+          </button>
+          <div class="toast ok" id="ok-msg"></div>
+          <div class="toast er" id="er-msg"></div>
+        </div>
+
+        <div class="glass-card today-panel">
+          <div class="card-eyebrow">Today's Roster</div>
+          <h2 class="card-title" id="today-heading"></h2>
+          <div class="today-roster" id="today-roster"><div class="loading-pulse">Loading…</div></div>
+          <div class="divider"></div>
+          <div class="quick-stats" id="quick-stats"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CALENDAR ── -->
+  <section class="panel" id="panel-calendar">
+    <div class="panel-inner">
+      <div class="panel-header">
+        <div class="select-wrap inline-select">
+          <select id="cal-month" onchange="renderCalendar()">
+            {% for val, label in months %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+        <div class="select-wrap inline-select">
+          <select id="cal-person" onchange="renderCalendar()">
+            <option value="">All Members</option>
+            {% for m in team %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+      </div>
+      <div class="cal-legend" id="cal-legend"></div>
+      <div class="calendar-grid" id="calendar-grid"></div>
+    </div>
+  </section>
+
+  <!-- ── ANALYTICS ── -->
+  <section class="panel" id="panel-visual">
+    <div class="panel-inner">
+      <div class="panel-header">
+        <div class="select-wrap inline-select">
+          <select id="viz-month" onchange="renderVisual()">
+            {% for val, label in months %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+        <div class="select-wrap inline-select">
+          <select id="viz-view" onchange="renderVisual()">
+            <option value="team">Team Overview</option>
+            <option value="person">Per Person</option>
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+      </div>
+      <div class="kpi-row" id="viz-stats"></div>
+      <div class="charts-row">
+        <div class="glass-card chart-card">
+          <div class="chart-label">Team Breakdown</div>
+          <div class="chart-legend" id="donut-legend"></div>
+          <div class="chart-wrap"><canvas id="donutChart"></canvas></div>
+        </div>
+        <div class="glass-card chart-card">
+          <div class="chart-label">Days per Person</div>
+          <div class="chart-legend" id="bar-legend"></div>
+          <div class="chart-wrap tall" id="bar-wrap"><canvas id="barChart"></canvas></div>
+        </div>
+        <div class="glass-card chart-card">
+          <div class="chart-label">6-Month Trend</div>
+          <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+        </div>
+      </div>
+      <div id="person-cards" class="person-cards-grid"></div>
+    </div>
+  </section>
+
+  <!-- ── DASHBOARD ── -->
+  <section class="panel" id="panel-dashboard">
+    <div class="panel-inner">
+      <div class="panel-header">
+        <div class="select-wrap inline-select">
+          <select id="dash-month" onchange="renderDash()">
+            {% for val, label in months %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+        <div class="header-actions">
+          <button class="action-pill" onclick="exportCSV()">↓ Export CSV</button>
+          <button class="action-pill" onclick="exportJSON()">↓ Export JSON</button>
+        </div>
+      </div>
+      <div class="kpi-row" id="dash-stats"></div>
+      <div class="glass-card table-card">
+        <table class="data-table">
+          <thead>
+            <tr><th>Employee</th><th>Office</th><th>WFH</th><th>Shifts</th><th>Leave</th><th>Sick</th><th>Half Day</th><th>OD</th><th>WFH %</th></tr>
+          </thead>
+          <tbody id="dash-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── HISTORY ── -->
+  <section class="panel" id="panel-history">
+    <div class="panel-inner">
+      <div class="panel-header">
+        <div class="select-wrap inline-select">
+          <select id="hist-filter" onchange="renderHistory()">
+            <option value="">All Members</option>
+            {% for m in team %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+        <div class="select-wrap inline-select">
+          <select id="hist-mode" onchange="renderHistory()">
+            <option value="">All Modes</option>
+            {% for key, label in modes.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+      </div>
+      <div class="glass-card table-card">
+        <table class="data-table">
+          <thead>
+            <tr><th>From</th><th>To</th><th>Days</th><th>Employee</th><th>Mode</th><th>Details</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="hist-tbody"><tr><td class="empty-cell" colspan="7">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── LEAVE BALANCE ── -->
+  <section class="panel" id="panel-balance">
+    <div class="panel-inner">
+      <div class="balance-grid" id="balance-grid"></div>
+    </div>
+  </section>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="edit-overlay" onclick="closeEditModal(event)">
+  <div class="modal-box glass-card">
+    <div class="modal-header">
+      <div class="modal-title">Edit Entry</div>
+      <span class="manager-badge">Manager Override</span>
+      <button class="modal-close" onclick="closeEditModal()">✕</button>
+    </div>
+    <input type="hidden" id="edit-idx"/>
+    <div class="date-row">
+      <div class="field-group"><label class="field-label">From</label><input class="date-input" type="date" id="edit-from"/></div>
+      <div class="date-arrow">→</div>
+      <div class="field-group"><label class="field-label">To</label><input class="date-input" type="date" id="edit-to"/></div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Work Mode</label>
+      <div class="select-wrap">
+        <select id="edit-mode">
+          {% for key, label in modes.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+        <span class="select-arrow">▾</span>
+      </div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Notes</label>
+      <input class="text-input" type="text" id="edit-notes"/>
+    </div>
+    <div class="modal-actions">
+      <button class="submit-btn" onclick="saveEdit()">Save Changes</button>
+      <button class="cancel-btn" onclick="closeEditModal()">Cancel</button>
+    </div>
+    <div class="toast er" id="edit-er"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
